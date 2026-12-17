@@ -91,3 +91,24 @@ test('authentication failures invalidate cached tokens and log only a safe error
     assert.equal(reader.expiresAt,0);
   }
 });
+
+test('shared completion setting is read only at its exact path and preserves boolean false',async()=>{
+  const env={FIREBASE_PROJECT_ID:'aliusterratasks',FIREBASE_BOARD_PATH:'aliusTerraBoard',
+    FIREBASE_DATABASE_URL:'https://aliusterratasks-default-rtdb.asia-southeast1.firebasedatabase.app'};
+  const calls=[];
+  const reader=new FirebaseReader(env,async(url,init)=>{
+    calls.push({url,init});
+    return Response.json(false);
+  });
+  reader.accessToken=async()=> 'fake-token';
+  assert.equal(await reader.request('settings/taskCompletionDiscordEnabled'),false);
+  assert.equal(calls[0].url.pathname,'/aliusTerraBoard/settings/taskCompletionDiscordEnabled.json');
+  assert.equal(calls[0].init.method,'GET');
+  for(const path of ['settings','settings/other','settings/taskCompletionDiscordEnabled/child']){
+    await assert.rejects(reader.request(path),/Invalid Firebase notification path/);
+  }
+  for(const method of ['PUT','PATCH','DELETE']){
+    await assert.rejects(reader.request('settings/taskCompletionDiscordEnabled',method,false),/Invalid Firebase notification path/);
+  }
+  assert.equal(calls.length,1);
+});

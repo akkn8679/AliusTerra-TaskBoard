@@ -54,9 +54,10 @@ export class FirebaseReader {
     const notificationRead = path === 'historyNotifications' && method === 'GET';
     const queuePath = /^(historyDiscordQueue|historyDiscordReceipts)(\/[A-Za-z0-9_-]{1,200})?$/.test(path);
     const historyRead = path === 'history' && method === 'GET';
+    const completionSettingRead = path === 'settings/taskCompletionDiscordEnabled' && method === 'GET';
     const completionAck = /^history\/[A-Za-z0-9_-]{1,100}$/.test(path) && method === 'PATCH' &&
       body && Object.keys(body).length === 1 && body.autoRegister === false;
-    if(!notificationRead && !queuePath && !historyRead && !completionAck) throw new Error('Invalid Firebase notification path');
+    if(!notificationRead && !queuePath && !historyRead && !completionSettingRead && !completionAck) throw new Error('Invalid Firebase notification path');
     if(queuePath && !['GET','PUT','PATCH'].includes(method)) throw new Error('Invalid Firebase notification method');
     const base = new URL(this.env.FIREBASE_DATABASE_URL);
     if(this.env.FIREBASE_PROJECT_ID !== 'aliusterratasks' || base.protocol !== 'https:' ||
