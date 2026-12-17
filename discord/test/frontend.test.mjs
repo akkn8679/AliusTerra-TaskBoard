@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import completion from '../../completion.js';
 import history from '../../history-discord.js';
 
-const html=readFileSync(new URL('../../index.html',import.meta.url),'utf8');
+const html=readFileSync(new URL('../../index.html',import.meta.url),'utf8').replaceAll('\r\n','\n');
 function section(from,to){
   const start=html.indexOf(from),end=html.indexOf(to,start);
   assert.ok(start>=0 && end>start,`frontend section exists: ${from}`);
@@ -16,10 +16,14 @@ const clone=value=>JSON.parse(JSON.stringify(value));
 function app(){
   const writes=[],timers=new Map(),elements=new Map(),transactions=[];
   const auth={currentUser:{uid:'google-user-1'}};
+  const toggle={disabled:true,setAttribute(key,value){this[key]=value;},addEventListener(name,fn){this[name]=fn;}};
+  elements.set('taskDiscordToggle',toggle);
+  elements.set('taskDiscordStatus',{});
+  elements.set('taskDiscordError',{});
   const c=vm.createContext({console,APP_CONFIG:{assignees:['きむち','しぶ','いつ','いちご'],workBranches:['dev/codex-work'],discordNotificationsEnabled:true},
     window:{ALIUS_TERRA_COMPLETION:completion,ALIUS_TERRA_HISTORY_DISCORD:{...history}},
     firebaseReady:true,firebaseAuth:auth,firebase:{auth:()=>auth,database:{ServerValue:{TIMESTAMP:{'.sv':'timestamp'}}}},
-    boardRef:{async update(value){writes.push(clone(value));}},localStorage:{getItem:()=>null},
+    databaseValueListener:null,boardRef:{async update(value){writes.push(clone(value));}},localStorage:{getItem:()=>null},
     document:{body:{contains:()=>true},querySelectorAll:()=>[],getElementById:id=>elements.get(id) || null},
     setTimeout:(fn,delay)=>{const id=timers.size+1;timers.set(id,{fn,delay});return id;},clearTimeout:id=>timers.delete(id),
     setSyncStatus(){},renderHistory(){},render(){},requestAnimationFrame:fn=>fn(),
@@ -35,7 +39,7 @@ function app(){
     ['const historyComposingIds =','function stopHistoryDiscordSync('],['function normalizeSheetStatus(','function isTypingActive('],
   ])c.run(section(from,to));
   elements.set('historyDiscordNote',{textContent:''});
-  c.run('historyDiscordQueueLoaded=true;historyDiscordReceiptsLoaded=true');
+  c.run('historyDiscordQueueLoaded=true;historyDiscordReceiptsLoaded=true;syncTaskDiscordSetting(null)');
   function installQueue(){
     c.queueRef={child:key=>({async transaction(update){
       transactions.push(key);const previous=c.run('historyDiscordQueue')[key] || null;
@@ -48,7 +52,7 @@ function app(){
       fire(name,event={}){for(const fn of handlers[name] || [])fn({target:this,currentTarget:this,...event});},blur(){this.fire('blur');}};
     c.element=element;c.run(binder);return element;
   }
-  return {c,writes,timers,transactions,auth,run:c.run,input,installQueue};
+  return {c,writes,timers,transactions,auth,run:c.run,input,installQueue,toggle};
 }
 test('scripts parse; only the three requested tabs are present; Google sign-in remains',()=>{
   for(const [,script] of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))if(script.trim())new vm.Script(script);
@@ -117,6 +121,82 @@ for(const kind of ['task','debug','agenda'])test(`${kind}: completion atomically
   assert.equal(entry.assignee,{task:'いつ',debug:'しぶ',agenda:'いちご'}[kind]);assert.equal(entry.completionSnapshot.content,entry.content);
   if(kind!=='task')assert.match(a.writes[0][`${collection}/${id}`][kind==='debug'?'resolvedDate':'completedDate'],/^\d{4}-\d{2}-\d{2}$/);
   a.run(reopen+';'+complete+';doSave()');assert.equal(a.run('state.history.length'),1);assert.ok(!Object.keys(a.writes.at(-1)).some(path=>path.startsWith('history/')));
+});
+test('a shared toggle updates only the setting, including when a second member is editing',async()=>{
+  const owner=app(),other=app();
+  assert.equal(owner.toggle['aria-checked'],'true');
+  await owner.toggle.click();
+  assert.deepEqual(owner.writes,[{'settings/taskCompletionDiscordEnabled':false}]);
+  other.c.AUTH_STATE={DATABASE_READY:'ready'};other.c.authState='ready';
+  other.c.boardRef.on=(_,listener)=>{other.c.receive=listener;};
+  other.c.shouldDeferServerData=()=>true;
+  other.run(section('function startFirebaseSync(){','if(firebaseAuth){\n  firebaseAuth.onAuthStateChanged'));
+  other.run('startFirebaseSync()');
+  other.c.receive({val:()=>({settings:{taskCompletionDiscordEnabled:false}})});
+  assert.equal(other.toggle['aria-checked'],'false');
+  assert.equal(other.writes.length,0);
+  await other.toggle.click();
+  assert.deepEqual(other.writes,[{'settings/taskCompletionDiscordEnabled':true}]);
+});
+test('OFF keeps task history, skips automatic delivery after re-enabling and still permits manual registration',async()=>{
+  const a=app();a.installQueue();
+  a.run("syncTaskDiscordSetting({settings:{taskCompletionDiscordEnabled:false}});state.tasks=[makeTask({id:'t1'}),makeTask({id:'t2'})];setField([0],'status',100);doSave()");
+  const entry=a.writes[0]['history/auto_task_t1'];
+  assert.equal(entry.autoRegister,false);assert.equal(a.writes[0]['tasks/t1'].status,100);
+  assert.equal(a.transactions.length,0);
+  a.run("syncTaskDiscordSetting({settings:{taskCompletionDiscordEnabled:true}});setField([0],'status',33);setField([0],'status',100);setField([1],'status',100);doSave()");
+  assert.equal(a.writes[1]['history/auto_task_t2'].autoRegister,true);
+  assert.ok(!('history/auto_task_t1' in a.writes[1]));
+  a.run("syncTaskDiscordSetting({settings:{taskCompletionDiscordEnabled:false}})");
+  await a.run("registerHistoryForDiscord('auto_task_t1')");
+  assert.deepEqual(a.transactions,[await history.eventKey(entry)]);
+  assert.equal(a.writes.at(-1)['history/auto_task_t1'].autoRegister,false);
+  a.run("recordCompletion('debug',{id:'d1',title:'問題'});recordCompletion('agenda',{id:'a1',title:'議題'});doSave()");
+  assert.equal(a.writes.at(-1)['history/auto_debug_d1'].autoRegister,true);
+  assert.equal(a.writes.at(-1)['history/auto_agenda_a1'].autoRegister,true);
+});
+test('pending automatic delivery is distinct from a manually registerable edit',async()=>{
+  const a=app();a.c.button={dataset:{}};
+  a.run("recordCompletion('task',{id:'t1',name:'修正'})");
+  await a.run('refreshHistoryDiscordButton(button,state.history[0])');
+  assert.equal(a.c.button.textContent,'自動登録中');assert.equal(a.c.button.disabled,true);
+  a.run("state.history[0].content='編集した内容'");
+  await a.run('refreshHistoryDiscordButton(button,state.history[0])');
+  assert.equal(a.c.button.textContent,'未登録');assert.equal(a.c.button.disabled,false);
+});
+test('the switch prevents duplicate writes and reflects a rejected update or logout',async()=>{
+  const a=app();
+  let rejectSave,count=0;
+  a.c.boardRef.update=()=>new Promise((resolve,reject)=>{count++;rejectSave=reject;});
+  const saving=a.toggle.click();await a.toggle.click();
+  assert.equal(count,1);assert.equal(a.toggle.disabled,true);
+  a.run('syncTaskDiscordSetting({settings:{taskCompletionDiscordEnabled:false}});syncTaskDiscordSetting({})');
+  rejectSave(new Error('denied'));await saving;
+  assert.equal(a.toggle['aria-checked'],'true');assert.equal(a.toggle.disabled,false);
+  assert.match(a.run('taskDiscordError.textContent'),/保存できません/);
+  a.run('resetTaskDiscordSetting()');await a.toggle.click();
+  assert.equal(a.toggle.disabled,true);assert.equal(count,1);
+});
+test('overdue warnings start on the calendar anniversary, clamping month ends, and clear on completion',()=>{
+  const a=app();
+  a.run(section('function isMonthOverdue(','function urgencyClass('));
+  const overdue=a.run('isMonthOverdue');
+  for(const [end,before,threshold] of [
+    ['2026-11-18','2026-12-17','2026-12-18'],
+    ['2026-01-31','2026-02-27','2026-02-28'],
+    ['2028-01-31','2028-02-28','2028-02-29'],
+    ['2026-12-31','2027-01-30','2027-01-31'],
+    ['2026-07-01','2026-07-31','2026-08-01'],
+  ]){
+    for(const status of [0,33,66]){
+      assert.equal(overdue({end,status},before),false);
+      assert.equal(overdue({end,status},threshold),true);
+      assert.equal(overdue({end,status},'2028-12-31'),true);
+    }
+    assert.equal(overdue({end,status:100},threshold),false);
+  }
+  for(const end of [undefined,'','2026-02-31']) assert.equal(overdue({end,status:0},'2026-12-18'),false);
+  assert.equal(a.writes.length,0);
 });
 test('priority order is high then medium then low with completed rows always last',()=>{
   const a=app();a.c.items=[{priority:'low',status:0},{priority:'high',status:100},{priority:'medium',status:0},{priority:'high',status:0}];a.run("items.sort(compareFn('priority'))");

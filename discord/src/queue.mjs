@@ -104,6 +104,8 @@ export class QueueProcessor {
     // 既存のRulesへ新しいindex設定を要求せず、明示された新規完了だけを処理する。
     const entries = await this.firebase.request('history');
     let registered = 0;
+    // 未取得はundefined、取得失敗はnull。true/falseはこのバッチ内だけで共有する。
+    let taskCompletionDiscordEnabled;
     for(const [id,entry] of Object.entries(entries || {})){
       if(entry?.autoRegister !== true) continue;
       const source = entry.completion;
@@ -112,6 +114,24 @@ export class QueueProcessor {
       let value;
       try{ value = validateSnapshot(entry.completionSnapshot); }catch{ continue; }
       if(value.id !== id) continue;
+      if(source.kind === 'task'){
+        if(taskCompletionDiscordEnabled === undefined){
+          try{
+            taskCompletionDiscordEnabled = await this.firebase.request('settings/taskCompletionDiscordEnabled') !== false;
+          }catch{
+            // 設定が不明なタスクは次回に保留し、他種別や受付済みの手動通知を止めない。
+            taskCompletionDiscordEnabled = null;
+            console.error('Task completion Discord setting could not be read; automatic task notifications are deferred.');
+          }
+        }
+        if(taskCompletionDiscordEnabled === null) continue;
+        if(taskCompletionDiscordEnabled === false){
+          // 古いタブが自動通知を要求しても、オフ中の完了を再オン後に遡って送らない。
+          await this.firebase.request('history/'+id,'PATCH',{autoRegister:false});
+          if(++registered >= MAX_BATCH) break;
+          continue;
+        }
+      }
       const ledgerKey = 'automatic:'+id;
       let ledger = await this.storage.get(ledgerKey);
       if(!ledger){

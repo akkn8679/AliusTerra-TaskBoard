@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script src="theme.js?v=parity-20261118"></script>
-<title>Alius-Terra 開発管理ツール</title>
+<title>アリウステラ開発管理ツール</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -80,17 +80,10 @@
   }
 
   /* ---------- header ---------- */
-  .page-header{display:flex;flex-direction:column;gap:9px;flex-shrink:0;}
-  .header-cover{
-    --cover-height:clamp(140px,min(18vw,27vh),220px);
-    position:relative;height:var(--cover-height);overflow:hidden;overflow:clip;
-    border:1px solid var(--line);border-radius:12px;background:var(--panel);
-  }
-  .header-logo{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:6px;padding:12px;}
+  .page-header{display:flex;align-items:center;flex-wrap:wrap;gap:9px;flex-shrink:0;}
+  .page-header h1{margin:0;font-size:clamp(16px,2vw,21px);line-height:1.4;letter-spacing:.04em;}
   .project-logo-art{display:block;aspect-ratio:1366 / 486;}
   .project-logo-art img{display:block;width:100%;height:100%;object-fit:contain;}
-  .header-logo-art{width:min(100%,560px);min-height:0;flex:1;}
-  .header-logo-title{margin:0;font-size:clamp(15px,2vw,20px);line-height:1.3;letter-spacing:.1em;}
   .page-footer{display:flex;justify-content:center;padding-bottom:18px;}
   .footer-logo{width:140px;padding:0;border:0;background:transparent;cursor:pointer;}
   .footer-logo:hover{filter:brightness(1.08);}
@@ -131,21 +124,27 @@
   .btn-ghost:hover{background:var(--hover);}
   .btn-danger{border:1px solid #c0574a;color:#c0574a;background:var(--panel);}
   .btn-danger:hover{background:#fbecea;}
-  .assignee-filter{display:flex;gap:8px;padding-left:10px;border-left:1px solid var(--line-strong);}
-  .assignee-filter-btn{
-    --avatar-bg:#176a5f;
-    font:800 14px 'Noto Sans JP',sans-serif;
-    border:2px solid var(--panel);background:var(--avatar-bg);color:#fff;
-    box-shadow:0 0 0 1px var(--avatar-bg);
-    width:36px;height:36px;border-radius:50%;
-    display:flex;align-items:center;justify-content:center;
-    cursor:pointer;transition:.1s;padding:0;flex-shrink:0;
+  .assignee-filter{min-width:132px;justify-content:space-between;white-space:nowrap;}
+  .assignee-filter::after{content:'';width:10px;height:6px;background:var(--select-arrow) center/contain no-repeat;}
+  .assignee-filter.filtered{border-color:var(--accent);}
+  .assignee-menu{
+    position:fixed;inset:auto;margin:0;width:154px;padding:4px;background:var(--panel);color:var(--ink);
+    border:1px solid var(--line-strong);border-radius:10px;box-shadow:0 6px 18px #0002;
   }
-  .assignee-filter-btn:nth-child(3n+2){--avatar-bg:#455b9a;}
-  .assignee-filter-btn:nth-child(3n){--avatar-bg:#873b69;}
-  .assignee-filter-btn:hover{filter:brightness(1.18);}
-  .assignee-filter-btn.active{box-shadow:0 0 0 2px var(--ink);}
-  .assignee-filter-btn:focus-visible{outline:2px solid var(--accent);outline-offset:3px;}
+  .assignee-option{
+    width:100%;display:flex;align-items:center;gap:9px;padding:6px 9px;cursor:pointer;
+    background:transparent;color:inherit;border:none;font:600 12.5px 'Noto Sans JP',sans-serif;
+  }
+  .assignee-option:hover,.assignee-option:focus-visible{background:var(--hover);}
+  .assignee-option[aria-pressed=true]::after{content:'✓';margin-left:auto;color:var(--accent);}
+  .assignee-avatar{
+    display:grid;place-items:center;width:24px;height:24px;border-radius:50%;color:white;
+    font-size:12px;font-weight:700;background:#176a5f;
+  }
+  .assignee-option[data-member="しぶ"] .assignee-avatar{background:#455b9a;}
+  .assignee-option[data-member="いつ"] .assignee-avatar{background:#873b69;}
+  .assignee-option[data-member="いちご"] .assignee-avatar{background:#a04437;}
+  .assignee-option:last-child{margin-top:3px;border-top:1px solid var(--line);border-radius:0;padding-block:9px;}
   .today-badge{
     font-size:12px;color:var(--muted);margin-left:auto;
     background:var(--panel);border:1px solid var(--line);padding:7px 10px;
@@ -161,8 +160,29 @@
     height:100vh;height:100dvh;
   }
   .tool-workspace:has(#taskTabPanel.active){height:auto;min-height:100vh;min-height:100dvh;}
-  .tool-tabs-bar{position:sticky;top:0;z-index:30;flex-shrink:0;background:var(--bg);}
-  .tool-tabs{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid var(--line-strong);}
+  .tool-tabs-bar{
+    position:sticky;top:0;z-index:30;flex-shrink:0;background:var(--bg);border-bottom:1px solid var(--line-strong);
+    display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;
+  }
+  .tool-tabs{display:flex;flex-wrap:wrap;gap:0;}
+  .task-notification{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:3px 0;}
+  .tool-tabs-bar:has(#taskTabBtn[aria-selected=false]) .task-notification{display:none;}
+  .task-notification-switch{
+    display:inline-flex;gap:7px;align-items:center;cursor:pointer;padding:5px 9px;
+    background:var(--panel);color:var(--ink);border:1px solid var(--line-strong);
+    font:600 12px 'Noto Sans JP',sans-serif;
+  }
+  .task-notification-switch:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+  .task-notification-switch:hover:enabled{background:var(--hover);}
+  .task-notification-switch:disabled{cursor:wait;color:var(--muted);}
+  .task-notification-scope{font-size:11px;color:var(--muted);font-weight:500;}
+  .task-notification-track{flex:none;width:30px;padding:3px;background:var(--muted);border-radius:12px;}
+  .task-notification-track::before{content:'';display:block;width:12px;height:12px;border-radius:50%;background:var(--panel);}
+  .task-notification-switch[aria-checked=true] .task-notification-track{background:var(--accent);}
+  .task-notification-switch[aria-checked=true] .task-notification-track::before{margin-left:auto;}
+  #taskDiscordStatus{min-width:25px;font-weight:700;}
+  #taskDiscordError{font-size:12px;color:var(--urgency-red-dark);}
+  #taskDiscordError:empty{display:none;}
   .tool-tab{
     border:none;border-bottom:3px solid transparent;background:transparent;color:var(--muted);
     font-family:'Noto Sans JP',sans-serif;font-size:13px;font-weight:700;
@@ -274,8 +294,12 @@
   }
 
   .name-cell{display:flex;align-items:center;gap:0;min-width:0;height:100%;}
+  .overdue-warning{
+    flex:none;width:17px;height:16px;margin-inline:1px 2px;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 17'%3E%3Cpath d='M7.8 2a1.4 1.4 0 0 1 2.4 0l7 12A1.3 1.3 0 0 1 16 16H2a1.3 1.3 0 0 1-1.2-2Z' fill='%23ffc141' stroke='%23965a0b'/%3E%3Cpath d='M9 6v4M9 12.9v.1' stroke='%23392308' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat;
+  }
   .name-input{
-    border:none;background:transparent;font-family:'Noto Sans JP',sans-serif;
+    min-width:0;border:none;background:transparent;font-family:'Noto Sans JP',sans-serif;
     font-size:12.5px;font-weight:600;color:var(--task-ink);width:100%;height:auto;
     line-height:15px;padding:2px 4px;
   }
@@ -610,12 +634,7 @@
 <div class="app">
 
   <header class="page-header" id="pageHeader" tabindex="-1">
-    <div class="header-cover">
-      <div class="header-logo">
-        <div class="project-logo-art header-logo-art"><img src="aliusterra-logo.png" alt="Alius-Terra" width="1366" height="486"></div>
-        <h1 class="header-logo-title">開発管理ツール</h1>
-      </div>
-    </div>
+    <h1>アリウステラ開発管理ツール</h1>
     <div class="topbar-actions"><span id="authUserBadge" style="font-size:12px"></span><button class="btn btn-ghost" id="googleSignOutBtn" style="display:none">ログアウト</button>
       <span class="sync-status syncing" id="syncStatus" role="img" aria-label="接続準備中" title="接続準備中">↻</span>
       <button class="theme-toggle" id="themeToggle" type="button" aria-label="ダークモードに切り替え" aria-pressed="false" title="ライトモード（クリックでダークモード）">☀</button>
@@ -628,7 +647,16 @@
       <button class="tool-tab active" id="taskTabBtn" data-tool-tab="tasks" role="tab" aria-selected="true" aria-controls="taskTabPanel">タスク管理</button>
       <button class="tool-tab" id="debugTabBtn" data-tool-tab="debug" role="tab" aria-selected="false" aria-controls="debugTabPanel">デバッグシート</button>
       <button class="tool-tab" id="agendaTabBtn" data-tool-tab="agenda" role="tab" aria-selected="false" aria-controls="agendaTabPanel">アジェンダシート</button>
-      </div>
+    </div>
+    <div class="task-notification">
+      <span id="taskDiscordError" role="alert"></span>
+      <button type="button" id="taskDiscordToggle" class="task-notification-switch" role="switch"
+          aria-label="タスク完了時のDiscord通知（全員共通）" aria-checked="false" disabled
+          title="全員に適用されます。オフでも履歴は残り、「未登録」から個別に投稿できます。登録済みの通知は取り消しません。">
+        タスク完了時のDiscord通知 <span class="task-notification-scope">全員共通</span>
+        <span class="task-notification-track" aria-hidden="true"></span><span id="taskDiscordStatus">確認中</span>
+      </button>
+    </div>
   </div>
 
   <section class="tool-panel active" id="taskTabPanel" role="tabpanel" aria-labelledby="taskTabBtn">
@@ -643,7 +671,8 @@
         <div class="viewbar" id="viewbar"></div>
         <button class="btn btn-primary" id="addRootBtn">＋ タスクを追加</button>
         <button class="btn btn-ghost" id="jumpTodayBtn">今日へ移動</button>
-        <div class="assignee-filter" id="assigneeFilterBar" role="group" aria-label="担当者で絞り込む"></div>
+        <button type="button" class="btn btn-ghost assignee-filter" id="assigneeFilterBar" popovertarget="assigneeMenu">担当者で絞り込み</button>
+        <div id="assigneeMenu" class="assignee-menu" popover role="group" aria-label="担当者で絞り込む"></div>
         <span class="today-badge" id="todayBadge"></span>
       </div>
     </div>
@@ -864,7 +893,7 @@
   </div>
 </div>
 
-<script src="app-config.js?v=parity-20261118"></script>
+<script src="app-config.js?v=20261218"></script>
 <script src="history-discord.js?v=parity-20261118"></script>
 <script src="completion.js?v=parity-20261118"></script>
 <script src="firebase-config.js"></script>
@@ -1060,6 +1089,7 @@ function stopFirebaseSync(){
     boardRef.off('value', databaseValueListener);
   }
   databaseValueListener = null;
+  resetTaskDiscordSetting();
 
   clearTimeout(saveTimer);
   saveTimer = null;
@@ -1101,6 +1131,8 @@ function startFirebaseSync(){
 
   databaseValueListener = (snapshot)=>{
     const data = snapshot.val();
+    // 他のメンバーが切り替えた設定は、入力中の画面更新を保留している間も反映する。
+    syncTaskDiscordSetting(data);
 
     if(authState !== AUTH_STATE.DATABASE_READY){
       changeAuthState(AUTH_STATE.DATABASE_READY);
@@ -1133,6 +1165,7 @@ function startFirebaseSync(){
   }, 4000);
 
   boardRef.on('value', databaseValueListener, (err)=>{
+    resetTaskDiscordSetting();
     console.error('Firebaseの読み込みに失敗しました', err);
     showAuthError(
       'タスクデータを読み込めませんでした。Realtime DatabaseのRulesを確認してください。'
@@ -1179,7 +1212,7 @@ function workBranchOptions(current){
   }
   return options;
 }
-document.title = APP_CONFIG.title || 'Alius-Terra 開発管理ツール';
+document.title = APP_CONFIG.title || 'アリウステラ開発管理ツール';
 const PROGRESS_OPTIONS = [
   {v:0,   label:'未着手'},
   {v:33,  label:'作業中'},
@@ -1283,6 +1316,50 @@ function setActiveToolTab(tabId, persist){
 }
 toolTabs.forEach((tab,id)=>tab.addEventListener('click',()=>setActiveToolTab(id)));
 
+
+/* ===================== ボード共通のタスク完了通知 ===================== */
+const taskDiscordToggle = document.getElementById('taskDiscordToggle');
+const taskDiscordStatus = document.getElementById('taskDiscordStatus');
+const taskDiscordError = document.getElementById('taskDiscordError');
+let taskDiscordEnabled = null;
+let taskDiscordSaving = false;
+function renderTaskDiscordSetting(){
+  taskDiscordToggle.disabled = taskDiscordEnabled === null || taskDiscordSaving;
+  taskDiscordToggle.setAttribute('aria-checked',String(taskDiscordEnabled === true));
+  taskDiscordStatus.textContent = taskDiscordSaving ? '保存中' : taskDiscordEnabled === null ? '確認中'
+    : taskDiscordEnabled ? 'ON' : 'OFF';
+}
+function resetTaskDiscordSetting(){
+  taskDiscordEnabled = null;
+  taskDiscordSaving = false;
+  taskDiscordError.textContent = '';
+  renderTaskDiscordSetting();
+}
+function syncTaskDiscordSetting(data){
+  const enabled = data?.settings?.taskCompletionDiscordEnabled !== false;
+  if(taskDiscordEnabled === enabled) return;
+  taskDiscordEnabled = enabled;
+  taskDiscordError.textContent = '';
+  renderTaskDiscordSetting();
+}
+taskDiscordToggle.addEventListener('click',async ()=>{
+  if(taskDiscordToggle.disabled || !firebaseAuth?.currentUser || !boardRef) return;
+  const listener = databaseValueListener;
+  taskDiscordSaving = true;
+  taskDiscordError.textContent = '';
+  renderTaskDiscordSetting();
+  try{
+    // 表示はFirebaseの通知に従う。書き込みが拒否された時も元の値へ戻る。
+    await boardRef.update({'settings/taskCompletionDiscordEnabled':!taskDiscordEnabled});
+  }catch{
+    if(listener === databaseValueListener) taskDiscordError.textContent = '通知設定を保存できませんでした。再度お試しください。';
+  }finally{
+    if(listener === databaseValueListener){
+      taskDiscordSaving = false;
+      renderTaskDiscordSetting();
+    }
+  }
+});
 
 /* ===================== Firebaseとの同期（変更があった部分だけ送る） ===================== */
 // タスクは Firebase 上では { id: {...フィールド..., childOrder:[子のid,...]} } というフラットな形で持ち、
@@ -1733,6 +1810,15 @@ function computeRange(rows){
 }
 
 /* ===================== 締切の近さ ===================== */
+function isMonthOverdue(task,today=todayStr()){
+  if(task.status===100 || !task.end) return false;
+  const due=parseDate(task.end);
+  if(toDateStr(due)!==task.end) return false;
+  // 翌月に同じ日がない場合は、その月の末日から警告する。
+  const nextMonthEnd=new Date(due.getFullYear(),due.getMonth()+2,0);
+  nextMonthEnd.setDate(Math.min(due.getDate(),nextMonthEnd.getDate()));
+  return today>=toDateStr(nextMonthEnd);
+}
 function urgencyClass(task){
   if(task.status===100) return 'bar-gray';
   const days = diffDays(todayStr(), task.end);
@@ -1752,7 +1838,6 @@ function tintColorFor(task){
 function render(){
   const rows = buildRows();
   renderViewbar();
-  renderAssigneeFilterBar();
   renderLeft(rows);
   renderRight(rows);
   renderHistory();
@@ -1761,22 +1846,55 @@ function render(){
   document.getElementById('todayBadge').textContent = '今日：'+todayStr().replace(/-/g,'/');
 }
 
-function renderAssigneeFilterBar(){
-  const el = document.getElementById('assigneeFilterBar');
-  el.innerHTML='';
-  ASSIGNEES.forEach(a=>{
-    const b = document.createElement('button');
-    b.className = 'assignee-filter-btn' + (assigneeFilter===a ? ' active' : '');
-    b.textContent = a.charAt(0);
-    b.title = a + (assigneeFilter===a ? '（表示中・もう一度押すと解除）' : 'だけを表示');
-    b.setAttribute('aria-label',a);
-    b.setAttribute('aria-pressed',String(assigneeFilter===a));
-    b.onclick = ()=>{
-      assigneeFilter = (assigneeFilter===a) ? null : a;
+function initAssigneeFilter(){
+  const trigger=document.getElementById('assigneeFilterBar');
+  const menu=document.getElementById('assigneeMenu');
+  const order=['しぶ','いちご','きむち','いつ'];
+  const members=[...order.filter(a=>ASSIGNEES.includes(a)),...ASSIGNEES.filter(a=>!order.includes(a))];
+  function refresh(){
+    trigger.textContent=assigneeFilter ? '担当者　'+assigneeFilter : '担当者で絞り込み';
+    trigger.classList.toggle('filtered',!!assigneeFilter);
+    for(const option of menu.children){
+      option.setAttribute('aria-pressed',String(option.dataset.member===(assigneeFilter || '')));
+    }
+  }
+  for(const member of [...members,'']){
+    const option=document.createElement('button');
+    option.type='button';
+    option.className='assignee-option';
+    option.dataset.member=member;
+    option.setAttribute('aria-label',member || '全員を表示');
+    if(member){
+      const avatar=document.createElement('span');
+      avatar.className='assignee-avatar';
+      avatar.setAttribute('aria-hidden','true');
+      avatar.textContent=member.charAt(0);
+      option.appendChild(avatar);
+    }
+    option.append(member || '全員を表示');
+    option.onclick=()=>{
+      assigneeFilter=member && member!==assigneeFilter ? member : null;
+      menu.hidePopover();
+      trigger.focus({preventScroll:true});
+      refresh();
       render();
     };
-    el.appendChild(b);
+    menu.appendChild(option);
+  }
+  menu.addEventListener('beforetoggle',event=>{
+    if(event.newState!=='open') return;
+    const rect=trigger.getBoundingClientRect();
+    const below=window.innerHeight-rect.bottom;
+    const above=below<200 && rect.top>below;
+    menu.style.left=Math.max(6,Math.min(rect.left,window.innerWidth-160))+'px';
+    menu.style.top=above ? 'auto' : rect.bottom+4+'px';
+    menu.style.bottom=above ? window.innerHeight-rect.top+4+'px' : 'auto';
+    menu.style.maxHeight=Math.max(48,(above ? rect.top : below)-10)+'px';
   });
+  const close=()=>{if(menu.matches(':popover-open')) menu.hidePopover();};
+  window.addEventListener('resize',close);
+  window.addEventListener('scroll',close);
+  refresh();
 }
 
 function renderViewbar(){
@@ -1840,6 +1958,14 @@ function buildLeftRow(r){
     tick.className='depth-tick';
     tick.style.marginLeft = ((r.depth-1)*14)+'px';
     nameCell.appendChild(tick);
+  }
+  if(isMonthOverdue(r.task)){
+    const warning=document.createElement('span');
+    warning.className='overdue-warning';
+    warning.title='期限（'+r.task.end.replace(/-/g,'/')+'）から1か月以上経過しています';
+    warning.setAttribute('role','img');
+    warning.setAttribute('aria-label',warning.title);
+    nameCell.appendChild(warning);
   }
   const nameInput = document.createElement('input');
   nameInput.type = 'text';
@@ -2743,6 +2869,7 @@ function nextHistoryCreatedAt(){
 }
 function recordCompletion(kind,item){
   const entry = window.ALIUS_TERRA_COMPLETION.createHistory(kind,item,todayStr());
+  if(kind==='task') entry.autoRegister = taskDiscordEnabled === true;
   // 元項目ごとに一つ。再完了・別端末からの保存でも同じ履歴IDを使う。
   if(state.history.some(h=>h.id===entry.id)) return;
   entry.createdAt=nextHistoryCreatedAt();
@@ -2951,15 +3078,18 @@ async function refreshHistoryDiscordButton(button, entry){
     const legacy=legacyHistoryNotifications[entry.id];
     if(status==='unregistered' && legacy?.trigger==='manual' && legacy.operation==='saved' &&
       HISTORY_DISCORD.signature(legacy.entry || {})===signature) status='pending';
+    if(status==='unregistered' && entry.autoRegister===true && entry.completionSnapshot &&
+      HISTORY_DISCORD.signature(entry.completionSnapshot)===signature) status='automatic';
     button.dataset.registration = status;
     button.textContent = historyRegisteringIds.has(entry.id) ? '登録中…'
+      : status === 'automatic' ? '自動登録中'
       : status === 'unregistered' ? '未登録'
       : status === 'error' || status === 'uncertain' ? '要確認' : '登録済み';
     button.title = status === 'sent' ? '開発管理ログへ投稿済みです。'
       : status === 'pending' ? '登録済みです。約1分を目安にDiscordへ送信します。'
       : status === 'uncertain' ? '送信結果を確定できませんでした。Discord側を確認してください。自動再投稿はしません。'
       : status === 'error' ? '送信設定の確認が必要です。管理者へ連絡してください。'
-      : entry.autoRegister ? '完了内容を自動登録中です。約1分を目安に通知されます。'
+      : status === 'automatic' ? '完了内容を自動登録中です。約1分を目安に通知されます。'
       : '押すと、この内容を開発管理ログへ投稿します。';
     button.disabled = status !== 'unregistered' || historyRegisteringIds.has(entry.id) ||
       historyComposingIds.has(entry.id);
@@ -3015,7 +3145,7 @@ function startHistoryDiscordSync(){
     note.textContent = 'Discord通知は接続設定待ちです。設定が終わるまで投稿されません。';
     return;
   }
-  note.textContent = '完了・解決済みにすると自動通知します。手動の履歴は「未登録」から投稿できます。';
+  note.textContent = '「未登録」を押すと、その履歴をDiscordに投稿できます。不具合と議題の解決は自動で通知します。';
   if(!firebaseReady){ note.textContent = 'Discordへの登録にはFirebaseへの接続が必要です。'; return; }
   const rootPath=APP_CONFIG.boardPath;
   historyDiscordQueueRef = firebase.database().ref(rootPath + '/historyDiscordQueue');
@@ -3523,6 +3653,7 @@ let didInitialScroll=false,didFirstRender=false,pendingRenderFromServer=false;
 function firstRenderOnce(){if(didFirstRender)return;didFirstRender=true;render();if(!didInitialScroll){didInitialScroll=true;scrollToToday();}}
 function shouldDeferServerData(){return isSynchronizedTextEditing() || isTypingActive() || hasUnsavedChanges();}
 document.addEventListener('focusout',()=>requestAnimationFrame(()=>{if(!shouldDeferServerData())applyPendingServerData();}));
+initAssigneeFilter();
 setActiveToolTab(activeToolTab,false);
 render();
 </script>
